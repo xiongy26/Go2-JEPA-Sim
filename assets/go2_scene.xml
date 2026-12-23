@@ -1,0 +1,319 @@
+<mujoco model="go2 scene">
+
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+
+  <option cone="elliptic" impratio="100"/>
+
+  <default>
+    <default class="go2">
+      <geom friction="0.6" margin="0.001" condim="1"/>
+      <joint axis="0 1 0" damping="2" armature="0.01" frictionloss="0.2"/>
+      <motor ctrlrange="-23.7 23.7"/>
+      <default class="abduction">
+        <joint axis="1 0 0" range="-1.0472 1.0472"/>
+      </default>
+      <default class="hip">
+        <default class="front_hip">
+          <joint range="-1.5708 3.4907"/>
+        </default>
+        <default class="back_hip">
+          <joint range="-0.5236 4.5379"/>
+        </default>
+      </default>
+      <default class="knee">
+        <joint range="-2.7227 -0.83776"/>
+        <motor ctrlrange="-45.43 45.43"/>
+      </default>
+      <default class="visual">
+        <geom type="mesh" contype="0" conaffinity="0" group="2"/>
+      </default>
+      <default class="collision">
+        <geom group="3"/>
+        <default class="foot">
+          <geom size="0.022" pos="-0.002 0 -0.213" priority="1" solimp="0.015 1 0.022" condim="6"
+            friction="0.8 0.02 0.01"/>
+        </default>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <material name="metal" rgba=".9 .95 .95 1"/>
+    <material name="black" rgba="0 0 0 1"/>
+    <material name="white" rgba="1 1 1 1"/>
+    <material name="gray" rgba="0.671705 0.692426 0.774270 1"/>
+
+    <mesh file="base_0.obj"/>
+    <mesh file="base_1.obj"/>
+    <mesh file="base_2.obj"/>
+    <mesh file="base_3.obj"/>
+    <mesh file="base_4.obj"/>
+    <mesh file="hip_0.obj"/>
+    <mesh file="hip_1.obj"/>
+    <mesh file="thigh_0.obj"/>
+    <mesh file="thigh_1.obj"/>
+    <mesh file="thigh_mirror_0.obj"/>
+    <mesh file="thigh_mirror_1.obj"/>
+    <mesh file="calf_0.obj"/>
+    <mesh file="calf_1.obj"/>
+    <mesh file="calf_mirror_0.obj"/>
+    <mesh file="calf_mirror_1.obj"/>
+    <mesh file="foot.obj"/>
+  </asset>
+
+  <worldbody>
+    <body name="base" pos="0 0 0.445" childclass="go2">
+      <inertial pos="0.021112 0 -0.005366" quat="-0.000543471 0.713435 -0.00173769 0.700719" mass="6.921"
+        diaginertia="0.107027 0.0980771 0.0244531"/>
+      <freejoint/>
+      <geom mesh="base_0" material="black" class="visual"/>
+      <geom mesh="base_1" material="black" class="visual"/>
+      <geom mesh="base_2" material="black" class="visual"/>
+      <geom mesh="base_3" material="white" class="visual"/>
+      <geom mesh="base_4" material="gray" class="visual"/>
+      <geom size="0.1881 0.04675 0.057" type="box" class="collision"/>
+      <geom size="0.05 0.045" pos="0.285 0 0.01" type="cylinder" class="collision"/>
+      <geom size="0.047" pos="0.293 0 -0.06" class="collision"/>
+      <site name="imu" pos="-0.02557 0 0.04232"/>
+      <body name="FL_hip" pos="0.1934 0.0465 0">
+        <inertial pos="-0.0054 0.00194 -0.000105" quat="0.497014 0.499245 0.505462 0.498237" mass="0.678"
+          diaginertia="0.00088403 0.000596003 0.000479967"/>
+        <joint name="FL_hip_joint" class="abduction"/>
+        <geom mesh="hip_0" material="metal" class="visual"/>
+        <geom mesh="hip_1" material="gray" class="visual"/>
+        <geom size="0.046 0.02" pos="0 0.08 0" quat="1 1 0 0" type="cylinder" class="collision"/>
+        <body name="FL_thigh" pos="0 0.0955 0">
+          <inertial pos="-0.00374 -0.0223 -0.0327" quat="0.829533 0.0847635 -0.0200632 0.551623" mass="1.152"
+            diaginertia="0.00594973 0.00584149 0.000878787"/>
+          <joint name="FL_thigh_joint" class="front_hip"/>
+          <geom mesh="thigh_0" material="metal" class="visual"/>
+          <geom mesh="thigh_1" material="gray" class="visual"/>
+          <geom size="0.1065 0.01225 0.017" pos="0 0 -0.1065" quat="0.707107 0 0.707107 0" type="box"
+            class="collision"/>
+          <body name="FL_calf" pos="0 0 -0.213">
+            <inertial pos="0.00629595 -0.000622121 -0.141417" quat="0.710672 0.00154099 -0.00450087 0.703508"
+              mass="0.241352" diaginertia="0.0014901 0.00146356 5.31397e-05"/>
+            <joint name="FL_calf_joint" class="knee"/>
+            <geom mesh="calf_0" material="gray" class="visual"/>
+            <geom mesh="calf_1" material="black" class="visual"/>
+            <geom size="0.012 0.06" pos="0.008 0 -0.06" quat="0.994493 0 -0.104807 0" type="cylinder"
+              class="collision"/>
+            <geom size="0.011 0.0325" pos="0.02 0 -0.148" quat="0.999688 0 0.0249974 0" type="cylinder"
+              class="collision"/>
+            <geom pos="0 0 -0.213" mesh="foot" class="visual" material="black"/>
+            <geom name="FL" class="foot"/>
+          </body>
+        </body>
+      </body>
+      <body name="FR_hip" pos="0.1934 -0.0465 0">
+        <inertial pos="-0.0054 -0.00194 -0.000105" quat="0.498237 0.505462 0.499245 0.497014" mass="0.678"
+          diaginertia="0.00088403 0.000596003 0.000479967"/>
+        <joint name="FR_hip_joint" class="abduction"/>
+        <geom mesh="hip_0" material="metal" class="visual" quat="4.63268e-05 1 0 0"/>
+        <geom mesh="hip_1" material="gray" class="visual" quat="4.63268e-05 1 0 0"/>
+        <geom size="0.046 0.02" pos="0 -0.08 0" quat="0.707107 0.707107 0 0" type="cylinder" class="collision"/>
+        <body name="FR_thigh" pos="0 -0.0955 0">
+          <inertial pos="-0.00374 0.0223 -0.0327" quat="0.551623 -0.0200632 0.0847635 0.829533" mass="1.152"
+            diaginertia="0.00594973 0.00584149 0.000878787"/>
+          <joint name="FR_thigh_joint" class="front_hip"/>
+          <geom mesh="thigh_mirror_0" material="metal" class="visual"/>
+          <geom mesh="thigh_mirror_1" material="gray" class="visual"/>
+          <geom size="0.1065 0.01225 0.017" pos="0 0 -0.1065" quat="0.707107 0 0.707107 0" type="box"
+            class="collision"/>
+          <body name="FR_calf" pos="0 0 -0.213">
+            <inertial pos="0.00629595 0.000622121 -0.141417" quat="0.703508 -0.00450087 0.00154099 0.710672"
+              mass="0.241352" diaginertia="0.0014901 0.00146356 5.31397e-05"/>
+            <joint name="FR_calf_joint" class="knee"/>
+            <geom mesh="calf_mirror_0" material="gray" class="visual"/>
+            <geom mesh="calf_mirror_1" material="black" class="visual"/>
+            <geom size="0.013 0.06" pos="0.01 0 -0.06" quat="0.995004 0 -0.0998334 0" type="cylinder"
+              class="collision"/>
+            <geom size="0.011 0.0325" pos="0.02 0 -0.148" quat="0.999688 0 0.0249974 0" type="cylinder"
+              class="collision"/>
+            <geom pos="0 0 -0.213" mesh="foot" class="visual" material="black"/>
+            <geom name="FR" class="foot"/>
+          </body>
+        </body>
+      </body>
+      <body name="RL_hip" pos="-0.1934 0.0465 0">
+        <inertial pos="0.0054 0.00194 -0.000105" quat="0.505462 0.498237 0.497014 0.499245" mass="0.678"
+          diaginertia="0.00088403 0.000596003 0.000479967"/>
+        <joint name="RL_hip_joint" class="abduction"/>
+        <geom mesh="hip_0" material="metal" class="visual" quat="4.63268e-05 0 1 0"/>
+        <geom mesh="hip_1" material="gray" class="visual" quat="4.63268e-05 0 1 0"/>
+        <geom size="0.046 0.02" pos="0 0.08 0" quat="0.707107 0.707107 0 0" type="cylinder" class="collision"/>
+        <body name="RL_thigh" pos="0 0.0955 0">
+          <inertial pos="-0.00374 -0.0223 -0.0327" quat="0.829533 0.0847635 -0.0200632 0.551623" mass="1.152"
+            diaginertia="0.00594973 0.00584149 0.000878787"/>
+          <joint name="RL_thigh_joint" class="back_hip"/>
+          <geom mesh="thigh_0" material="metal" class="visual"/>
+          <geom mesh="thigh_1" material="gray" class="visual"/>
+          <geom size="0.1065 0.01225 0.017" pos="0 0 -0.1065" quat="0.707107 0 0.707107 0" type="box"
+            class="collision"/>
+          <body name="RL_calf" pos="0 0 -0.213">
+            <inertial pos="0.00629595 -0.000622121 -0.141417" quat="0.710672 0.00154099 -0.00450087 0.703508"
+              mass="0.241352" diaginertia="0.0014901 0.00146356 5.31397e-05"/>
+            <joint name="RL_calf_joint" class="knee"/>
+            <geom mesh="calf_0" material="gray" class="visual"/>
+            <geom mesh="calf_1" material="black" class="visual"/>
+            <geom size="0.013 0.06" pos="0.01 0 -0.06" quat="0.995004 0 -0.0998334 0" type="cylinder"
+              class="collision"/>
+            <geom size="0.011 0.0325" pos="0.02 0 -0.148" quat="0.999688 0 0.0249974 0" type="cylinder"
+              class="collision"/>
+            <geom pos="0 0 -0.213" mesh="foot" class="visual" material="black"/>
+            <geom name="RL" class="foot"/>
+          </body>
+        </body>
+      </body>
+      <body name="RR_hip" pos="-0.1934 -0.0465 0">
+        <inertial pos="0.0054 -0.00194 -0.000105" quat="0.499245 0.497014 0.498237 0.505462" mass="0.678"
+          diaginertia="0.00088403 0.000596003 0.000479967"/>
+        <joint name="RR_hip_joint" class="abduction"/>
+        <geom mesh="hip_0" material="metal" class="visual" quat="2.14617e-09 4.63268e-05 4.63268e-05 -1"/>
+        <geom mesh="hip_1" material="gray" class="visual" quat="2.14617e-09 4.63268e-05 4.63268e-05 -1"/>
+        <geom size="0.046 0.02" pos="0 -0.08 0" quat="0.707107 0.707107 0 0" type="cylinder" class="collision"/>
+        <body name="RR_thigh" pos="0 -0.0955 0">
+          <inertial pos="-0.00374 0.0223 -0.0327" quat="0.551623 -0.0200632 0.0847635 0.829533" mass="1.152"
+            diaginertia="0.00594973 0.00584149 0.000878787"/>
+          <joint name="RR_thigh_joint" class="back_hip"/>
+          <geom mesh="thigh_mirror_0" material="metal" class="visual"/>
+          <geom mesh="thigh_mirror_1" material="gray" class="visual"/>
+          <geom size="0.1065 0.01225 0.017" pos="0 0 -0.1065" quat="0.707107 0 0.707107 0" type="box"
+            class="collision"/>
+          <body name="RR_calf" pos="0 0 -0.213">
+            <inertial pos="0.00629595 0.000622121 -0.141417" quat="0.703508 -0.00450087 0.00154099 0.710672"
+              mass="0.241352" diaginertia="0.0014901 0.00146356 5.31397e-05"/>
+            <joint name="RR_calf_joint" class="knee"/>
+            <geom mesh="calf_mirror_0" material="gray" class="visual"/>
+            <geom mesh="calf_mirror_1" material="black" class="visual"/>
+            <geom size="0.013 0.06" pos="0.01 0 -0.06" quat="0.995004 0 -0.0998334 0" type="cylinder"
+              class="collision"/>
+            <geom size="0.011 0.0325" pos="0.02 0 -0.148" quat="0.999688 0 0.0249974 0" type="cylinder"
+              class="collision"/>
+            <geom pos="0 0 -0.213" mesh="foot" class="visual" material="black"/>
+            <geom name="RR" class="foot"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor class="abduction" name="FL_hip" joint="FL_hip_joint"/>
+    <motor class="hip" name="FL_thigh" joint="FL_thigh_joint"/>
+    <motor class="knee" name="FL_calf" joint="FL_calf_joint"/>
+    <motor class="abduction" name="FR_hip" joint="FR_hip_joint"/>
+    <motor class="hip" name="FR_thigh" joint="FR_thigh_joint"/>
+    <motor class="knee" name="FR_calf" joint="FR_calf_joint"/>
+    <motor class="abduction" name="RL_hip" joint="RL_hip_joint"/>
+    <motor class="hip" name="RL_thigh" joint="RL_thigh_joint"/>
+    <motor class="knee" name="RL_calf" joint="RL_calf_joint"/>
+    <motor class="abduction" name="RR_hip" joint="RR_hip_joint"/>
+    <motor class="hip" name="RR_thigh" joint="RR_thigh_joint"/>
+    <motor class="knee" name="RR_calf" joint="RR_calf_joint"/>
+  </actuator>
+
+  <keyframe>
+    <key name="home" qpos="0 0 0.27 1 0 0 0 0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8"
+      ctrl="0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8 0 0.9 -1.8"/>
+  </keyframe>
+
+
+  <visual><headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+  <rgba haze="0.15 0.25 0.35 1"/><global azimuth="-130" elevation="-20"/></visual>
+  <asset><texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+  <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300"/>
+  <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/></asset>
+  <worldbody><light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+  <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+  <geom name="bump0" type="box" pos="5.776 0.357 0.0073" size="0.087 0.054 0.0073" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump1" type="box" pos="7.913 -0.445 0.0085" size="0.089 0.088 0.0085" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump2" type="box" pos="3.006 -0.199 0.0088" size="0.055 0.067 0.0088" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump3" type="box" pos="5.160 0.446 0.0124" size="0.088 0.077 0.0124" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump4" type="box" pos="2.252 -0.306 0.0053" size="0.077 0.043 0.0053" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump5" type="box" pos="4.828 -0.030 0.0089" size="0.095 0.078 0.0089" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump6" type="box" pos="4.673 -0.227 0.0102" size="0.041 0.052 0.0102" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump7" type="box" pos="2.125 -0.117 0.0062" size="0.040 0.090 0.0062" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump8" type="box" pos="2.701 0.342 0.0098" size="0.071 0.091 0.0098" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump9" type="box" pos="6.779 -0.368 0.0115" size="0.072 0.070 0.0115" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump10" type="box" pos="3.507 0.088 0.0074" size="0.044 0.063 0.0074" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump11" type="box" pos="1.692 0.285 0.0094" size="0.063 0.099 0.0094" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump12" type="box" pos="5.603 0.124 0.0083" size="0.081 0.049 0.0083" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump13" type="box" pos="2.460 -0.088 0.0066" size="0.046 0.098 0.0066" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump14" type="box" pos="6.177 -0.180 0.0060" size="0.092 0.080 0.0060" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump15" type="box" pos="7.668 0.400 0.0061" size="0.094 0.074 0.0061" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump16" type="box" pos="2.055 0.385 0.0116" size="0.073 0.051 0.0116" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump17" type="box" pos="5.918 0.063 0.0068" size="0.063 0.065 0.0068" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump18" type="box" pos="0.727 0.339 0.0074" size="0.068 0.073 0.0074" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump19" type="box" pos="6.861 -0.427 0.0059" size="0.062 0.042 0.0059" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump20" type="box" pos="8.717 0.142 0.0115" size="0.066 0.071 0.0115" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump21" type="box" pos="3.360 0.081 0.0089" size="0.081 0.061 0.0089" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump22" type="box" pos="6.981 0.368 0.0050" size="0.049 0.096 0.0050" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump23" type="box" pos="6.876 0.279 0.0111" size="0.048 0.065 0.0111" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump24" type="box" pos="0.523 0.116 0.0104" size="0.088 0.071 0.0104" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump25" type="box" pos="2.347 -0.271 0.0076" size="0.062 0.051 0.0076" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump26" type="box" pos="8.554 0.066 0.0121" size="0.060 0.056 0.0121" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump27" type="box" pos="4.223 0.432 0.0117" size="0.071 0.071 0.0117" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump28" type="box" pos="6.788 0.073 0.0081" size="0.066 0.093 0.0081" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump29" type="box" pos="8.336 -0.388 0.0121" size="0.066 0.071 0.0121" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump30" type="box" pos="2.559 0.275 0.0097" size="0.081 0.083 0.0097" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump31" type="box" pos="8.755 -0.151 0.0054" size="0.064 0.052 0.0054" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump32" type="box" pos="2.231 0.374 0.0095" size="0.090 0.047 0.0095" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump33" type="box" pos="4.521 0.085 0.0122" size="0.080 0.058 0.0122" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump34" type="box" pos="4.406 0.115 0.0055" size="0.078 0.051 0.0055" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump35" type="box" pos="3.939 0.238 0.0058" size="0.089 0.084 0.0058" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump36" type="box" pos="8.255 0.272 0.0119" size="0.093 0.071 0.0119" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump37" type="box" pos="0.801 -0.423 0.0069" size="0.041 0.055 0.0069" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump38" type="box" pos="2.013 0.060 0.0062" size="0.042 0.075 0.0062" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump39" type="box" pos="6.230 -0.431 0.0090" size="0.059 0.096 0.0090" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump40" type="box" pos="7.380 0.142 0.0093" size="0.077 0.051 0.0093" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump41" type="box" pos="0.741 0.271 0.0054" size="0.098 0.091 0.0054" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump42" type="box" pos="3.312 -0.164 0.0110" size="0.047 0.078 0.0110" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump43" type="box" pos="3.098 0.327 0.0108" size="0.088 0.048 0.0108" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump44" type="box" pos="7.991 -0.272 0.0096" size="0.074 0.078 0.0096" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump45" type="box" pos="1.228 0.145 0.0110" size="0.078 0.089 0.0110" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump46" type="box" pos="3.214 0.200 0.0062" size="0.092 0.094 0.0062" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump47" type="box" pos="0.630 0.136 0.0121" size="0.053 0.074 0.0121" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump48" type="box" pos="3.662 -0.223 0.0058" size="0.067 0.079 0.0058" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump49" type="box" pos="3.673 -0.330 0.0078" size="0.080 0.090 0.0078" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump50" type="box" pos="3.597 0.036 0.0075" size="0.053 0.055 0.0075" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump51" type="box" pos="4.334 -0.377 0.0072" size="0.085 0.075 0.0072" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump52" type="box" pos="1.067 0.237 0.0060" size="0.048 0.048 0.0060" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump53" type="box" pos="1.099 0.366 0.0112" size="0.056 0.058 0.0112" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump54" type="box" pos="5.731 -0.282 0.0078" size="0.066 0.093 0.0078" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump55" type="box" pos="6.514 -0.363 0.0112" size="0.084 0.087 0.0112" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump56" type="box" pos="6.198 -0.116 0.0107" size="0.044 0.071 0.0107" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump57" type="box" pos="2.041 -0.210 0.0117" size="0.072 0.085 0.0117" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump58" type="box" pos="1.481 -0.284 0.0104" size="0.088 0.079 0.0104" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump59" type="box" pos="8.972 0.395 0.0080" size="0.091 0.087 0.0080" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump60" type="box" pos="5.915 -0.284 0.0104" size="0.086 0.085 0.0104" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump61" type="box" pos="4.225 -0.110 0.0113" size="0.065 0.042 0.0113" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump62" type="box" pos="5.064 -0.101 0.0079" size="0.073 0.083 0.0079" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump63" type="box" pos="7.544 0.378 0.0107" size="0.063 0.048 0.0107" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump64" type="box" pos="8.939 -0.317 0.0119" size="0.083 0.090 0.0119" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump65" type="box" pos="1.461 -0.367 0.0063" size="0.099 0.047 0.0063" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump66" type="box" pos="5.345 -0.048 0.0119" size="0.085 0.051 0.0119" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump67" type="box" pos="2.268 0.242 0.0052" size="0.044 0.068 0.0052" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump68" type="box" pos="3.099 -0.169 0.0054" size="0.083 0.067 0.0054" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump69" type="box" pos="8.960 0.350 0.0080" size="0.095 0.055 0.0080" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump70" type="box" pos="2.354 -0.338 0.0059" size="0.042 0.070 0.0059" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump71" type="box" pos="1.916 0.324 0.0100" size="0.069 0.051 0.0100" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump72" type="box" pos="2.686 0.024 0.0097" size="0.057 0.071 0.0097" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump73" type="box" pos="5.011 -0.094 0.0063" size="0.087 0.092 0.0063" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump74" type="box" pos="1.572 -0.348 0.0067" size="0.099 0.096 0.0067" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump75" type="box" pos="8.741 -0.263 0.0119" size="0.070 0.070 0.0119" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump76" type="box" pos="0.749 -0.166 0.0068" size="0.076 0.044 0.0068" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump77" type="box" pos="4.400 0.343 0.0107" size="0.086 0.090 0.0107" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump78" type="box" pos="6.486 0.315 0.0073" size="0.081 0.084 0.0073" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump79" type="box" pos="1.842 0.231 0.0095" size="0.050 0.095 0.0095" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump80" type="box" pos="3.233 0.393 0.0057" size="0.049 0.071 0.0057" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump81" type="box" pos="8.703 0.068 0.0110" size="0.088 0.057 0.0110" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump82" type="box" pos="6.444 0.129 0.0081" size="0.097 0.066 0.0081" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump83" type="box" pos="6.352 0.302 0.0066" size="0.060 0.080 0.0066" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump84" type="box" pos="5.145 0.242 0.0051" size="0.044 0.084 0.0051" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump85" type="box" pos="8.642 -0.028 0.0089" size="0.065 0.083 0.0089" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump86" type="box" pos="6.685 -0.374 0.0120" size="0.074 0.073 0.0120" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump87" type="box" pos="0.741 -0.042 0.0056" size="0.078 0.073 0.0056" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump88" type="box" pos="5.502 -0.250 0.0065" size="0.052 0.093 0.0065" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+<geom name="bump89" type="box" pos="4.307 0.225 0.0111" size="0.082 0.073 0.0111" friction="0.8 0.02 0.01" rgba="0.45 0.42 0.38 1"/>
+  </worldbody></mujoco>

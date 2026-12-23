@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Go2 JEPA 本体感觉仿真 · 适配器 v4（横向残差）</title>
+<style>
+  :root{
+    --bg:#d8e2ea; --panel:rgba(247,250,252,.93); --panel-solid:#f7fafc;
+    --ink:#15222d; --ink2:#51687a; --line:rgba(21,34,45,.15);
+    --accent:#d94f16; --accent-ink:#fff; --teal:#0b7285; --bad:#c62f2f; --good:#1d7a3a;
+    --chip:rgba(247,250,252,.9); --shadow:0 10px 34px rgba(14,30,45,.22);
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f151c; --panel:rgba(19,27,36,.93); --panel-solid:#131b24;
+      --ink:#e8eff5; --ink2:#9db2c4; --line:rgba(232,239,245,.16);
+      --accent:#ff7a36; --teal:#35b6c2; --bad:#ff6b5e; --good:#4cc36e;
+      --chip:rgba(19,27,36,.9); --shadow:0 10px 34px rgba(0,0,0,.55);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    color:var(--ink);background:var(--bg);overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  #stage{position:fixed;inset:0}
+  #stage canvas{display:block;touch-action:none}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;min-height:2.5rem}
+  #hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;z-index:5;
+    background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:10px 12px;
+    box-shadow:var(--shadow);backdrop-filter:blur(8px);width:min(84vw,348px)}
+  #hud h1{font-size:15px;margin:0 0 2px}
+  #hud .sub{font-size:11.5px;color:var(--ink2);line-height:1.45;margin:0 0 8px}
+  #tele{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;font-family:var(--mono)}
+  #tele .k{font-size:10px;color:var(--ink2)}
+  #tele .v{font-size:15px;font-weight:600;line-height:1.15;white-space:nowrap}
+  #tele .v small{font-size:10px;color:var(--ink2);font-weight:400}
+  #stateLine{margin-top:8px;font-size:12px;display:flex;align-items:center;gap:6px;line-height:1.4}
+  #stateDot{width:8px;height:8px;border-radius:50%;background:var(--good);flex:none}
+  #stateDot.warn{background:var(--bad)}
+  .chartLabel{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink2);margin:9px 0 3px}
+  .chartLabel b{color:var(--ink);font-family:var(--mono);font-weight:600}
+  #surpriseCanvas,#zCanvas{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:var(--panel-solid)}
+  #surpriseCanvas{height:56px}
+  #zCanvas{height:44px}
+  #badge{position:fixed;left:10px;z-index:5;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 10px);
+    background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 10px;
+    font-size:11.5px;color:var(--ink2);box-shadow:var(--shadow);backdrop-filter:blur(8px);max-width:min(72vw,460px);line-height:1.5}
+  #badge b{color:var(--ink)}
+  #fallBanner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-16px);
+    z-index:8;background:var(--bad);color:#fff;font-weight:700;font-size:15px;border-radius:999px;
+    padding:8px 18px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;box-shadow:var(--shadow);white-space:nowrap}
+  #fallBanner.show{opacity:1;transform:translate(-50%,0)}
+  #panel{position:fixed;z-index:6;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);
+    width:330px;max-height:calc(100dvh - 20px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;box-shadow:var(--shadow);backdrop-filter:blur(10px)}
+  #panelHead{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 14px;flex:none}
+  #panelHead .t{font-weight:700;font-size:14px}
+  #collapseBtn{width:40px;height:40px;border-radius:10px;font-size:17px;color:var(--ink2)}
+  #panelBody{overflow-y:auto;padding:2px 14px 14px;overscroll-behavior:contain}
+  #panel.closed #panelBody{display:none}
+  section{padding:10px 0 4px;border-top:1px solid var(--line)}
+  section:first-child{border-top:none;padding-top:2px}
+  section h2{font-size:12px;margin:0 0 8px;color:var(--ink2);font-weight:700;letter-spacing:.06em}
+  .btnRow{display:flex;gap:6px;flex-wrap:wrap}
+  .btnRow button{flex:1 1 auto;padding:8px 6px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel-solid);font-size:13.5px;font-weight:600;white-space:nowrap}
+  .btnRow button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btnRow button:active{transform:translateY(1px)}
+  .sliderRow{display:grid;grid-template-columns:64px 1fr 62px;align-items:center;gap:8px;margin:6px 0}
+  .sliderRow label{font-size:13px}
+  .sliderRow output{font-family:var(--mono);font-size:12.5px;text-align:right}
+  input[type=range]{width:100%;height:36px;accent-color:var(--accent);margin:0}
+  .note{font-size:11.5px;color:var(--ink2);line-height:1.6;margin:6px 0 2px}
+  .note b{color:var(--ink)}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
+  th,td{text-align:right;padding:4px 2px;border-bottom:1px solid var(--line);white-space:normal;word-break:break-word}
+  th:first-child,td:first-child{text-align:left;font-family:inherit}
+  th{color:var(--ink2);font-weight:600}
+  kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:5px;padding:0 5px;background:var(--panel-solid)}
+  #gaitGrid{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-size:12px}
+  #gaitGrid .row{display:flex;justify-content:space-between;gap:8px}
+  #gaitGrid .row span:first-child{color:var(--ink2)}
+  #gaitGrid .row span:last-child{font-family:var(--mono);font-weight:600}
+  #gaitGrid .row.wide{grid-column:1/-1}
+  #loader{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;background:var(--bg);padding:24px;text-align:center}
+  #loader .dog{font-size:44px;line-height:1}
+  #loader h2{margin:0;font-size:19px}
+  #loadMsg{color:var(--ink2);font-size:13.5px;min-height:1.4em;max-width:540px;line-height:1.6}
+  #loadBarWrap{width:min(420px,84vw);height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+  #loadBar{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .2s}
+  #loader.err #loadMsg{color:var(--bad)}
+  @media (max-width:760px){
+    #hud{width:calc(100vw - 20px);padding:8px 10px}
+    #hud h1{font-size:14px}
+    #hud .sub{display:none}
+    #tele .v{font-size:13.5px}
+    #surpriseCanvas{height:44px}
+    #zCanvas{height:36px}
+    #badge{display:none}
+    #panel{left:8px;right:8px;width:auto;top:auto;
+      bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 8px);
+      max-height:54dvh}
+    #panel.closed{max-height:none}
+  }
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Go2 机器狗仿真画面"></div>
+
+<div id="hud">
+  <h1>Go2 JEPA 本体感觉仿真 · 适配器 v4（横向残差）</h1>
+  <p class="sub">真 Go2 模型（MuJoCo WASM 真物理）+ 自写 trot 基步态；适配器 v4 在原 6 参数上加横向三参数（落足横移 / roll 偏置 / vy 修正），JEPA 只靠 IMU + 关节编码器感知地面，速度指令不进编码器。平地速度门槛未达，经 Lam 2026-12-21 决定放宽后导出。</p>
+  <div id="tele">
+    <div><div class="k">仿真时间</div><div class="v" id="tTime">0.0<small> s</small></div></div>
+    <div><div class="k">实际 vx（机体）</div><div class="v" id="tVx">0.00<small> m/s</small></div></div>
+    <div><div class="k">倾角</div><div class="v" id="tTilt">0.0<small>°</small></div></div>
+    <div><div class="k">位移距离</div><div class="v" id="tDist">0.00<small> m</small></div></div>
+    <div><div class="k">指令 vx / wz</div><div class="v" id="tCmd">0 / 0</div></div>
+    <div><div class="k">摔倒次数</div><div class="v" id="tFalls">0</div></div>
+  </div>
+  <div class="chartLabel"><span>surprise（潜空间预测误差，近 6 s）</span><b id="tSurprise">—</b></div>
+  <canvas id="surpriseCanvas" width="640" height="112"></canvas>
+  <div class="chartLabel"><span>Z_persist（上，慢）/ Z_dyn（下，快）</span><b id="tMode">Full</b></div>
+  <canvas id="zCanvas" width="640" height="88"></canvas>
+  <div id="stateLine"><span id="stateDot"></span><span id="stateText">加载中…</span></div>
+</div>
+
+<div id="fallBanner">摔倒！自动重置中…</div>
+<div id="badge"><b>真物理：</b>不扶正、不假摔。摔倒判定倾角 &gt; 50° 或机身高 &lt; 0.15 m，计数后自动重置（地形/模式/指令保留）。</div>
+
+<aside id="panel">
+  <div id="panelHead"><span class="t">控制面板</span>
+    <button id="collapseBtn" aria-label="折叠或展开控制面板">▾</button></div>
+  <div id="panelBody">
+    <section>
+      <h2>驾驶（速度指令）</h2>
+      <div class="btnRow" id="speedBtns">
+        <button data-vx="0">站立</button>
+        <button data-vx="0.35">前进 0.35</button>
+        <button data-vx="0.6">前进 0.6</button>
+        <button data-vx="0.8">前进 0.8</button>
+      </div>
+      <div class="sliderRow"><label for="vxSlider">vx 前后</label>
+        <input id="vxSlider" type="range" min="-0.3" max="1" step="0.05" value="0">
+        <output id="vxOut">0.00 m/s</output></div>
+      <div class="sliderRow"><label for="vySlider">vy 横移</label>
+        <input id="vySlider" type="range" min="-0.4" max="0.4" step="0.05" value="0">
+        <output id="vyOut">0.00 m/s</output></div>
+      <div class="sliderRow"><label for="wzSlider">wz 转向</label>
+        <input id="wzSlider" type="range" min="-1" max="1" step="0.05" value="0">
+        <output id="wzOut">0.00 rad/s</output></div>
+      <p class="note">键盘按住 <kbd>W</kbd>/<kbd>S</kbd> 前进后退、<kbd>A</kbd>/<kbd>D</kbd> 转向、<kbd>Q</kbd>/<kbd>E</kbd> 横移（方向键同理），<kbd>空格</kbd> 暂停，<kbd>R</kbd> 重置。拖动画面旋转视角，滚轮/双指缩放。低速（vx≤0.3）跟踪差、会侧漂，是基步态已知短板。</p>
+    </section>
+    <section>
+      <h2>地形（行走中可切，不重置）</h2>
+      <div class="btnRow" id="terrainBtns">
+        <button data-terrain="flat" class="on">平地</button>
+        <button data-terrain="ice">冰面 μ=0.12</button>
+        <button data-terrain="slope">斜坡 8°</button>
+        <button data-terrain="bumps">颠簸</button>
+      </div>
+      <p class="note">冰面把地板与四足摩擦都设为 μ=0.12。<b>建议先在平地走起来再切冰面</b>，更能看出 surprise 跳升与 Reflex 限速；从静止在冰面起步各模式大多 1–2 s 内摔，是真实物理。斜坡用<b>重力旋转等效</b>（无真实坡面几何，地面视觉保持平、朝 +x 上坡），与 Python 训练一致；浏览器实测运行时改几何朝向无效，故不用视觉斜面。颠簸为 90 个 1–2.5 cm 高的盒子，启用时阵列按当前位置前移。</p>
+    </section>
+    <section>
+      <h2>JEPA 模式</h2>
+      <div class="btnRow" id="modeBtns">
+        <button data-mode="shadow">Shadow</button>
+        <button data-mode="reflex">Reflex</button>
+        <button data-mode="full" class="on">Full</button>
+        <button data-mode="off">JEPA 关</button>
+      </div>
+      <p class="note"><b>Shadow</b> 只看 surprise 不干预；<b>Reflex</b> surprise 超阈值（0.276，仿真标定）时规则限速；<b>Full</b> 再叠加残差适配器 v4（9 维输出：原 6 步态参数 + 横向落足偏移 / roll 偏置 / vy 修正；shrink 0.7 后低通，有界）+ Reflex 限速；<b>JEPA 关</b> 是纯基策略对照。站立时零伤害门控强制默认步态（含横向三量严格为零），与基策略逐位一致（Python 已验证，导出后 ONNX 在环复验亦然）。</p>
+      <div id="gaitGrid">
+        <div class="row"><span>stride 倍率</span><span id="gStride">1.00</span></div>
+        <div class="row"><span>抬脚高度增量</span><span id="gStep">+0.0 cm</span></div>
+        <div class="row"><span>机身高度增量</span><span id="gBody">+0.0 cm</span></div>
+        <div class="row"><span>kp 倍率</span><span id="gKp">1.00</span></div>
+        <div class="row"><span>站宽增量</span><span id="gStance">+0.0 cm</span></div>
+        <div class="row"><span>速度倍率</span><span id="gSpeed">1.00</span></div>
+        <div class="row wide"><span>横向落足偏移 lat_offset</span><span id="gLat">+0.0 cm（u6 +0.00）</span></div>
+        <div class="row wide"><span>roll 偏置 roll_z_add</span><span id="gRoll">+0.0 cm（u7 +0.00）</span></div>
+        <div class="row wide"><span>横向速度修正 vy_corr</span><span id="gVy">+0.00 m/s（u8 +0.00）</span></div>
+        <div class="row"><span>Reflex 限速 sf</span><span id="gSf">1.00</span></div>
+        <div class="row"><span>surprise 阈值</span><span>0.276</span></div>
+        <div class="row"><span>适配器 shrink（v4）</span><span>0.7</span></div>
+      </div>
+      <p class="note">横向三行是 v4 新增自由度：u6&gt;0 四足落足点整体左移，u7&gt;0 左足目标抬高、右足降低，u8&gt;0 步长加向左分量。平地正常行走时三者应接近 0（Python 实测 |u| 均值 0.042 / 0.033 / 0.072），明显偏大说明移植有误——这三行本身就是自检。</p>
+    </section>
+    <section>
+      <h2>仿真</h2>
+      <div class="btnRow">
+        <button id="pauseBtn">暂停</button>
+        <button id="resetBtn">重置</button>
+        <button id="slowBtn">慢动作 ×1</button>
+        <button id="camBtn">相机：跟随</button>
+      </div>
+      <p class="note">物理 500 Hz（dt=0.002），基控制器 100 Hz，JEPA 推理 50 Hz；每 JEPA 拍做两遍 ONNX 调用（先取 z/pred80 更新 surprise 与 Z_persist，再取适配器输出），与 Python 评估逐拍一致，u 不滞后。浏览器版求解器迭代 50 次（Python 版默认 100），轨迹可能略有差异。重置不清零摔倒计数。<button id="clearFalls" style="min-height:2rem;color:var(--teal);font-size:12px;padding:2px 4px">清零计数</button></p>
+    </section>
+    <section>
+      <h2>Python 实测（仿真结果，非真机）</h2>
+      <table>
+        <tr><th>项目</th><th>结果</th></tr>
+        <tr><td>站立 10 s</td><td>漂移 0.015 m</td></tr>
+        <tr><td>vx 0.6 指令 20 s</td><td>9.77 m，均速 0.51，不摔</td></tr>
+        <tr><td>surprise 平地</td><td>均值 0.126</td></tr>
+        <tr><td>surprise 冰面 μ=0.08（未见）</td><td>0.418（3.3×）</td></tr>
+        <tr><td>surprise 坡 11°（未见）</td><td>0.499（4.0×）</td></tr>
+      </table>
+      <table style="margin-top:8px">
+        <tr><th>v4 同场存活（10 s 协议）</th><th>原未见 30</th><th>held-out v4 60</th></tr>
+        <tr><td>基策略</td><td>11/30</td><td>2/60</td></tr>
+        <tr><td>Reflex（仅限速）</td><td>14/30</td><td>6/60</td></tr>
+        <tr><td>JEPA Full-v2（旧适配器）</td><td>18/30</td><td>5/60</td></tr>
+        <tr><td>+ 原始历史适配器 v4</td><td>10/30</td><td>2/60</td></tr>
+        <tr><td><b>JEPA Full-v4（本页）</b></td><td><b>21/30</b></td><td><b>7/60</b></td></tr>
+      </table>
+      <p class="note"><b>v4 结论：</b>残差加横向自由度后，Full-v4 存活是历版最高——原未见集 21/30（配对 vs 基策略胜 10 负 0、vs v2 胜 5 负 2），训练前封存的 held-out v4 集 7/60 亦最高。已被看过的 held-out v3 参考集上 Full-v4 8/60，与 Full-v2 持平、低于基策略 13/60。样本仍小，+2/+3 的存活增益在噪声量级，需谨慎解读。</p>
+      <p class="note"><b>门槛放宽记录：</b>平地 vx0.6 指令实际 vx，基策略 0.499 / Reflex 0.476 / Full-v2 0.385 / raw-v4 0.373 / <b>Full-v4 0.364</b>。平地速度门槛 0.385 未达（实际 0.364，差 0.021），原判定不导出；经 Lam 2026-12-21 决定放宽平地门槛后导出，接受速度换存活——v4 不是「通过验收门槛」，存活进步有一部分就是拿速度换的。导出后 ONNX 在环复验（平地 vx0.6、10 s、三相位）mean_vx 0.3635、平均距离 3.348 m、零摔，与原权重一致。</p>
+      <p class="note"><b>侧坡未普遍修好：</b>held-out v4 难度过冲（10 个工况里 8 个全组 0/6，含 10.5° 侧坡与侧坡组合），侧坡类 Full-v4 1/36 = 基策略 1/36 是近乎全灭下的打平，不能读作已修好；分层验证集侧坡 Full-v4 6/12 仍低于基策略 8/12，held-out v3 参考集的侧坡+负载工况 Full-v4 0/6 vs 基 6/6，仍系统性有害。横向自由度本身有效（常值探针在 ±5°/±7° 纯侧坡上可把基策略 1–2/3 救到 3/3），但闭环强度与时序还没调到不低于基策略。周期推扰各组全 0（含 Full-v4），未修。</p>
+      <p class="note"><b>方法说明：</b>纯 CEM 学不会符号条件的横向纠偏（侧坡从未超 4/10，主动停止），v4 改用监督式横向行初始化——在训练分布采集特征，目标由已知训练侧坡角给出，岭回归只拟合横向行，尺度 ×0.7 后再 CEM 微调。JEPA 特征读侧坡符号准确率 <b>96.0%</b>（raw-history 90.8%），raw-v4 全面弱于 Full-v4；特征优势在横向任务上比 v2 时更明显。</p>
+    </section>
+    <section>
+      <h2>模型来源与局限</h2>
+      <p class="note">模型：MuJoCo Menagerie unitree_go2（BSD-3-Clause），由宇树公开 URDF（unitree_ros go2_description）转换的 MJCF，commit c78175e；足端接触软化、impratio=100 为模型自带近似。基步态为自写 trot+IK+PD（非宇树官方控制器），低速跟踪差、转弯半径大；JEPA 编码器/预测器与适配器隐藏层权重与 v1/v2 逐位相同，仅适配器输出层换为 32×9 的 v4 权重（ONNX 与 float64 numpy 参考最大误差约 3.4e-6）。surprise 阈值 0.2764 为仿真标定（真机需 Shadow 校准）；斜坡为重力旋转等价、非视觉斜面；冰面静止起步易摔，行走中切冰面更能体现 Reflex。所有数字为仿真结果，不代表真机。官方 mesh 原样未简化（约 28 MB），首次加载较慢属正常。许可证见 assets/LICENSE-unitree_go2.txt。</p>
+    </section>
+  </div>
+</aside>
+
+<div id="loader">
+  <div class="dog">🐕</div>
+  <h2>Go2 JEPA 本体感觉仿真 · 适配器 v4（横向残差）</h2>
+  <div id="loadBarWrap"><div id="loadBar"></div></div>
+  <div id="loadMsg">正在加载物理引擎、Go2 模型与 JEPA 网络…（文件夹版，从本地 assets/ 加载约 49 MB 资源，首次打开需要一点时间）</div>
+</div>
+
+<script src="assets/three.min.js"></script>
+<script src="assets/mujoco.js"></script>
+<script src="assets/ort.wasm.min.js"></script>
+<script>
+'use strict';
+/* ================================================================
+   Go2 JEPA 本体感觉闭环（PAGE_CONTRACT + v4 增量，与 Python RT4 闭环一致）
+   - 物理 dt=0.002 (500Hz)，基控制器 100Hz，JEPA 50Hz
+   - 帧 42 维: IMU 角速度3 + 投影重力3 + 关节位置-HOME12 + 关节速度12
+               + 上一拍 q_des-HOME12；速度指令不进编码器
+   - ONNX: window(1,40,42)/act(1,12)/z_persist(1,16)/surprise(1,1)
+           -> z/pred20/pred80/adapter_u(9)；每拍两遍调用（v4 合同 §2）
+   ================================================================ */
+var HOME=[0,0.9,-1.8, 0,0.9,-1.8, 0,0.9,-1.8, 0,0.9,-1.8];
+var SIDE=[1,-1,1,-1];
+var HIP_XY=[[0.1934,0.0465],[0.1934,-0.0465],[-0.1934,0.0465],[-0.1934,-0.0465]];
+var PHASE_OFF=[0,0.5,0.5,0];
+var KP=[90,110,110], KD=[2.5,3,3];
+var THRESH=0.2764, SLOPE_DEG=8;
+var MESHES=['base_0','base_1','base_2','base_3','base_4','hip_0','hip_1',
+  'thigh_0','thigh_1','thigh_mirror_0','thigh_mirror_1',
+  'calf_0','calf_1','calf_mirror_0','calf_mirror_1','foot'];
+var OBJ={body:1,geom:5};
+
+var $=function(id){return document.getElementById(id);};
+var clamp=function(x,a,b){return Math.max(a,Math.min(b,x));};
+
+var mj=null, model=null, data=null, session=null;
+var baseId=1, floorGeom=-1, footGeoms=[], bumpGeoms=[], bumpOrig=[];
+var ready=false, paused=false, speed=1, followCam=true;
+var terrain='flat', mode='full';
+var cmdVx=0, cmdVy=0, cmdWz=0, keyCmd=null;
+var simTime=0, falls=0, fallAt=-1, tiltDeg=0, vxSmooth=0, vxRaw=0, distDisp=0;
+var slopeAnchorX=0, slopeAnchorY=0, bumpOffset=0;
+/* 控制器状态 */
+var phase=0, headingDes=null, cmdF=[0,0,0], qDes=HOME.slice(), qdDes=new Array(12).fill(0);
+var gait=null;
+function defaultGait(){return{stride_scale:1,step_h_add:0,body_h_add:0,kp_scale:1,stance_w_add:0,speed_scale:1,
+  lat_offset:0,roll_z_add:0,vy_corr:0};} /* v4 横向三量默认严格零 */
+gait=defaultGait();
+/* JEPA 状态 */
+var winBuf=new Float32Array(40*42), prevQdesFrame=HOME.slice();
+var zPersist=null, zDyn=new Float32Array(16), surprise=0, surpriseValid=false;
+var predQueue=[], tickN=0, uF=[0,0,0,0,0,0,0,0,0], sf=1;
+var surpriseHist=[];
+var physMsEma=0,ortMsEma=0,softwareGL=false;
+var renderer, scene, camera, controls, geomMeshes=[], bumpMeshes=[], groundMesh, groundMat, sunLight, ringMesh;
+var Cmat, CmatT, tmpM, tmpM2, prevFocus=null;
+var groundTextures={};
+
+function progress(frac,msg){
+  $('loadBar').style.width=Math.round(frac*100)+'%';
+  if(msg)$('loadMsg').textContent=msg;
+}
+function loadError(e){
+  var l=$('loader'); l.classList.add('err'); l.style.display='flex';
+  $('loadMsg').textContent='加载失败：'+(e&&e.message?e.message:e)+
+    '。本页需要支持 WebAssembly 的浏览器，并须通过本地服务器打开（运行 start.bat / start.sh / start.py），直接双击 index.html 会被浏览器拦截本地文件加载。';
+  $('stateText').textContent='加载失败';
+}
+
+/* ---------------- 资源加载 ---------------- */
+function fetchBuf(url){
+  return fetch(url).then(function(r){
+    if(!r.ok)throw new Error(url+' HTTP '+r.status);
+    return r.arrayBuffer();
+  });
+}
+function loadAll(){
+  var total=2+MESHES.length+1, done=0;
+  function tick(msg){done++;progress(0.04+0.82*done/total,msg);}
+  progress(0.03,'正在加载 MuJoCo 物理引擎…');
+  return fetchBuf('assets/mujoco.wasm').then(function(wasmBuf){
+    tick('正在初始化物理引擎…');
+    return window.loadMujoco({instantiateWasm:function(imports,cb){
+      WebAssembly.instantiate(wasmBuf,imports).then(function(r){cb(r.instance);});
+    }});
+  }).then(function(m){
+    mj=m;
+    mj.FS.mkdir('/go2'); mj.FS.mkdir('/go2/assets');
+    return fetchBuf('assets/go2_scene.xml').then(function(buf){
+      mj.FS.writeFile('/go2/go2_scene.xml',new Uint8Array(buf)); tick('正在加载 Go2 官方网格（约 28 MB）…');
+    });
+  }).then(function(){
+    var idx=0;
+    function batch(){
+      var jobs=[];
+      for(var k=0;k<4&&idx<MESHES.length;k++,idx++){
+        (function(name){
+          jobs.push(fetchBuf('assets/meshes/'+name+'.obj').then(function(buf){
+            mj.FS.writeFile('/go2/assets/'+name+'.obj',new Uint8Array(buf));
+            tick('正在加载 Go2 官方网格（约 28 MB）…');
+          }));
+        })(MESHES[idx]);
+      }
+      return Promise.all(jobs).then(function(){ if(idx<MESHES.length)return batch(); });
+    }
+    return batch();
+  }).then(function(){
+    progress(0.89,'正在编译 MuJoCo 场景…');
+    model=mj.MjModel.from_xml_path('/go2/go2_scene.xml');
+    data=new mj.MjData(model);
+    model.opt.timestep=0.002;
+    model.opt.iterations=50;
+    model.opt.ls_iterations=25;
+    baseId=mj.mj_name2id(model,OBJ.body,'base');
+    floorGeom=mj.mj_name2id(model,OBJ.geom,'floor');
+    footGeoms=['FL','FR','RL','RR'].map(function(n){return mj.mj_name2id(model,OBJ.geom,n);});
+    for(var i=0;i<90;i++){
+      var g=mj.mj_name2id(model,OBJ.geom,'bump'+i);
+      bumpGeoms.push(g);
+      bumpOrig.push([model.geom_pos[g*3],model.geom_pos[g*3+1],model.geom_pos[g*3+2]]);
+    }
+    progress(0.93,'正在加载 JEPA 网络（ONNX）…');
+    ort.env.wasm.wasmPaths='assets/';
+    ort.env.wasm.numThreads=1;
+    return fetchBuf('assets/go2_jepa_v4.onnx'); /* 332,182 B, sha256 1b41a8fd…227c99d6 */
+  }).then(function(buf){
+    tick('正在初始化 JEPA 推理…');
+    return ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:['wasm']});
+  }).then(function(sess){
+    session=sess;
+    progress(1,'就绪');
+  });
+}
+/* ---------------- 数学 / 状态 ---------------- */
+function quatToRpy(q){
+  var w=q[0],x=q[1],y=q[2],z=q[3];
+  return [
+    Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y)),
+    Math.asin(clamp(2*(w*y-z*x),-1,1)),
+    Math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
+  ];
+}
+function rotmat(q){
+  var w=q[0],x=q[1],y=q[2],z=q[3];
+  return [
+    [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+    [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+    [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]
+  ];
+}
+function obsState(){
+  var quat=[data.qpos[3],data.qpos[4],data.qpos[5],data.qpos[6]];
+  var R=rotmat(quat);
+  function Rt(v){return [
+    R[0][0]*v[0]+R[1][0]*v[1]+R[2][0]*v[2],
+    R[0][1]*v[0]+R[1][1]*v[1]+R[2][1]*v[2],
+    R[0][2]*v[0]+R[1][2]*v[1]+R[2][2]*v[2]];}
+  return {
+    pos:[data.qpos[0],data.qpos[1],data.qpos[2]], quat:quat,
+    velBody:Rt([data.qvel[0],data.qvel[1],data.qvel[2]]),
+    angvelBody:Rt([data.qvel[3],data.qvel[4],data.qvel[5]]),
+    q:Array.prototype.slice.call(data.qpos,7,19),
+    qd:Array.prototype.slice.call(data.qvel,6,18),
+    projGrav:Rt([0,0,-1]),
+    rpy:quatToRpy(quat)
+  };
+}
+function legIk(px,py,pz,side){
+  var d=0.0955;
+  var R=Math.max(Math.hypot(py,pz),Math.abs(d)+1e-6);
+  var phi=Math.atan2(pz,py);
+  var q0=phi+Math.acos(clamp(side*d/R,-1,1));
+  var cy=Math.cos(q0),sy=Math.sin(q0);
+  var pz2=-sy*py+cy*pz;
+  var X=px,Z=pz2,D=Math.hypot(X,Z),Dmax=0.426*0.995;
+  if(D>Dmax){X*=Dmax/D;Z*=Dmax/D;D=Dmax;}
+  var psi=Math.atan2(X,-Z);
+  var beta=Math.acos(clamp(D/0.426,-1,1));
+  var q1=beta-psi;
+  var q2=-Math.acos(clamp((D*D-2*0.213*0.213)/(2*0.213*0.213),-1,1));
+  return [q0,q1,q2];
+}
+
+/* ---------------- 基控制器（冻结常数，合同 §3） ---------------- */
+function controllerUpdate(cmd,st){
+  var alpha=0.01/0.41,i;
+  for(i=0;i<3;i++)cmdF[i]+=alpha*(cmd[i]-cmdF[i]);
+  var vx=cmdF[0]*gait.speed_scale, vy=cmdF[1]*gait.speed_scale, wz=cmdF[2];
+  var speed=Math.hypot(vx,vy);
+  var moving=speed>0.03||Math.abs(wz)>0.05;
+  var freq=0;
+  if(moving)freq=(Math.abs(wz)<0.05)?2.6*Math.min(1,0.8+0.2*speed/0.6):2.6*0.8;
+  phase=(phase+freq*0.01)%1;
+  var T=freq>0?1/freq:0.45, duty=0.6;
+  var roll=st.rpy[0],pitch=st.rpy[1],yaw=st.rpy[2];
+  if(headingDes===null)headingDes=yaw;
+  headingDes+=wz*0.01;
+  var herr=((headingDes-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+  var wzEff=wz+1.5*herr;
+  var boost=1+1.0*Math.exp(-speed/0.25)*Math.min(1,speed/0.2);
+  var strideX=boost*(vx+0.5*(vx-st.velBody[0]))*(duty*T)*gait.stride_scale;
+  var strideY=boost*(vy+0.5*(vy-st.velBody[1]))*(duty*T)*gait.stride_scale;
+  var qNew=new Array(12);
+  for(i=0;i<4;i++){
+    var ph=(phase+PHASE_OFF[i])%1;
+    /* v4 lat_offset：四足名义落足点整体横移，不乘 side（u6>0 整体左移 +y）。
+       tang_stride 用含 lat_offset 的 nominal 计算，与 Python runtime4 一致。 */
+    var nomX=HIP_XY[i][0], nomY=SIDE[i]*(0.142+gait.stance_w_add)+gait.lat_offset, nomZ=-(0.30+gait.body_h_add);
+    var tangF=wzEff*duty*T+0.6*(wzEff-st.angvelBody[2])*0.05;
+    var svX=strideX+(-nomY)*tangF, svY=strideY+(nomX)*tangF;
+    svY+=gait.vy_corr*duty*T; /* v4 vy_corr：u8>0 步长向量加 +y（左）分量 */
+    var offX=0,offY=0,offZ=0;
+    if(moving){
+      if(ph<duty){
+        var s=ph/duty; offX=svX*(0.5-s); offY=svY*(0.5-s);
+      }else{
+        var s2=(ph-duty)/(1-duty), cx=-0.5*Math.cos(Math.PI*s2);
+        offX=svX*cx; offY=svY*cx; offZ=(0.07+gait.step_h_add)*Math.sin(Math.PI*s2);
+      }
+    }
+    /* v4 roll_z_add·side 进 att：u7>0 左足抬高、右足降低；支撑全量、摆动 ×0.3 */
+    var att=-(0.35*roll+0.03*st.angvelBody[0])*nomY+(0.35*pitch+0.03*st.angvelBody[1])*nomX
+      +gait.roll_z_add*SIDE[i];
+    offZ+=(!moving||ph<duty)?att:att*0.3;
+    var ik=legIk(nomX+offX-HIP_XY[i][0],nomY+offY-HIP_XY[i][1],nomZ+offZ,SIDE[i]);
+    qNew[3*i]=ik[0];qNew[3*i+1]=ik[1];qNew[3*i+2]=ik[2];
+  }
+  for(i=0;i<12;i++)qdDes[i]=(qNew[i]-qDes[i])/0.01;
+  qDes=qNew;
+}
+function pdStep(){
+  for(var i=0;i<12;i++){
+    var t=KP[i%3]*gait.kp_scale*(qDes[i]-data.qpos[7+i])+KD[i%3]*(qdDes[i]-data.qvel[6+i]);
+    data.ctrl[i]=clamp(t,-60,60);
+  }
+  mj.mj_step(model,data);
+}
+
+/* ---------------- 地形（合同 §2，真物理参数） ---------------- */
+function applyTerrain(){
+  if(!model)return;
+  var mu=(terrain==='ice')?0.12:0.8,i,g;
+  model.geom_friction[floorGeom*3]=mu;
+  footGeoms.forEach(function(fg){model.geom_friction[fg*3]=mu;});
+  var grav=model.opt.gravity;
+  if(terrain==='slope'){
+    /* 重力旋转等效上坡（合同 §2 方案 a，与 Python 训练一致）：
+       MuJoCo WASM 运行时改 geom_quat/contype 对世界几何无效（实测狗会
+       掉穿），视觉斜面方案不可行，故用重力旋转，地面视觉保持平。 */
+    var a=SLOPE_DEG*Math.PI/180;
+    grav[0]=-9.81*Math.sin(a);grav[1]=0;grav[2]=-9.81*Math.cos(a);
+  }else{
+    grav[0]=0;grav[1]=0;grav[2]=-9.81;
+  }
+  for(i=0;i<bumpGeoms.length;i++){
+    g=bumpGeoms[i];
+    model.geom_pos[g*3]=bumpOrig[i][0]+bumpOffset;
+    model.geom_pos[g*3+1]=bumpOrig[i][1];
+    model.geom_pos[g*3+2]=(terrain==='bumps')?bumpOrig[i][2]:-1;
+    model.geom_contype[g]=(terrain==='bumps')?1:0;
+    model.geom_conaffinity[g]=(terrain==='bumps')?1:0;
+  }
+  mj.mj_forward(model,data);
+  if(groundMat)setGroundTexture();
+  bumpMeshes.forEach(function(m){if(m)m.visible=(terrain==='bumps');});
+}
+function setTerrain(t){
+  terrain=t;
+  $('terrainBtns').querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on',b.dataset.terrain===t);
+  });
+  if(!model)return;
+  if(t==='slope'){slopeAnchorX=data.qpos[0];slopeAnchorY=data.qpos[1];}
+  if(t==='bumps')bumpOffset=data.qpos[0]>0.1?data.qpos[0]-0.1:0;
+  applyTerrain();
+}
+
+/* ---------------- 重置 ---------------- */
+function buildFrame(st){
+  var f=new Float32Array(42),i;
+  for(i=0;i<3;i++){f[i]=st.angvelBody[i];f[3+i]=st.projGrav[i];}
+  for(i=0;i<12;i++){
+    f[6+i]=st.q[i]-HOME[i];
+    f[18+i]=st.qd[i];
+    f[30+i]=prevQdesFrame[i]-HOME[i];
+  }
+  return f;
+}
+function resetSim(){
+  var i;
+  if(mj.mj_resetData)mj.mj_resetData(model,data);
+  for(i=0;i<model.nq;i++)data.qpos[i]=0;
+  for(i=0;i<model.nv;i++)data.qvel[i]=0;
+  for(i=0;i<model.nu;i++)data.ctrl[i]=0;
+  data.qpos[2]=0.32;
+  if(terrain==='slope'){
+    var a=SLOPE_DEG*Math.PI/180;
+    data.qpos[3]=Math.cos(a/2);data.qpos[4]=0;data.qpos[5]=-Math.sin(a/2);data.qpos[6]=0;
+    slopeAnchorX=0;slopeAnchorY=0;
+  }else{
+    data.qpos[3]=1;
+  }
+  if(terrain==='bumps')bumpOffset=0;
+  for(i=0;i<12;i++)data.qpos[7+i]=HOME[i];
+  phase=0;headingDes=null;cmdF=[0,0,0];qDes=HOME.slice();qdDes=new Array(12).fill(0);
+  gait=defaultGait();uF=[0,0,0,0,0,0,0,0,0];sf=1;
+  zPersist=null;zDyn=new Float32Array(16);surprise=0;surpriseValid=false;
+  predQueue=[];tickN=0;prevQdesFrame=HOME.slice();surpriseHist=[];
+  simTime=0;fallAt=-1;vxSmooth=0;vxRaw=0;tiltDeg=0;distDisp=0;
+  applyTerrain();
+  mj.mj_forward(model,data);
+  var f0=buildFrame(obsState());
+  for(i=0;i<40;i++)winBuf.set(f0,i*42);
+  $('fallBanner').classList.remove('show');
+  prevFocus=null;
+  if(controls&&camera){
+    var focus=mjPos(0,0,0.3);
+    var delta=focus.clone().sub(controls.target);
+    camera.position.add(delta);
+    controls.target.copy(focus);
+  }
+}
+function currentCmd(){
+  return keyCmd?keyCmd.slice():[cmdVx,cmdVy,cmdWz];
+}
+
+/* ---------------- JEPA tick（50Hz，合同 §4/§5） ---------------- */
+function gaitFromU(u){
+  /* 原 6 参数映射不变；v4 横向三参数（u 已 shrink 0.7 + 低通，实际界为名义界 0.7 倍） */
+  return {stride_scale:1+0.25*u[0],step_h_add:0.04*u[1],body_h_add:0.03*u[2],
+    kp_scale:1+0.35*u[3],stance_w_add:0.03*u[4],speed_scale:0.75+0.25*u[5],
+    lat_offset:0.05*u[6],roll_z_add:0.03*u[7],vy_corr:0.30*u[8]};
+}
+function physicsSubsteps(cmd){
+  var pt0=performance.now();
+  for(var sub=0;sub<2;sub++){
+    controllerUpdate(cmd,obsState());
+    for(var s=0;s<5;s++)pdStep();
+  }
+  simTime+=0.02;
+  var st=obsState();
+  tiltDeg=Math.hypot(st.rpy[0],st.rpy[1])*180/Math.PI;
+  vxRaw=st.velBody[0];
+  vxSmooth+=0.15*(vxRaw-vxSmooth);
+  distDisp=Math.hypot(st.pos[0],st.pos[1]);
+  if(fallAt<0&&simTime>0.3&&(tiltDeg>50||st.pos[2]<0.15)){
+    fallAt=simTime;falls++;
+    $('fallBanner').classList.add('show');
+  }else if(fallAt>=0&&simTime-fallAt>0.7){
+    resetSim();
+  }
+  physMsEma=0.85*physMsEma+0.15*(performance.now()-pt0);
+}
+function jepaTick(){
+  var cmd=currentCmd();
+  var st=obsState();
+  var frame=buildFrame(st);
+  winBuf.copyWithin(0,42);
+  winBuf.set(frame,39*42);
+  prevQdesFrame=qDes.slice();
+  tickN++;
+  if(mode==='off'){
+    gait=defaultGait();uF=[0,0,0,0,0,0,0,0,0];
+    surpriseHist.push(null);
+    if(surpriseHist.length>300)surpriseHist.shift();
+    physicsSubsteps(cmd);
+    return Promise.resolve();
+  }
+  var act=new Float32Array(12),i,j;
+  for(j=0;j<12;j++){
+    var sum=0;
+    for(i=36;i<40;i++)sum+=clamp(winBuf[i*42+30+j]/0.8,-3,3);
+    act[j]=sum/4;
+  }
+  var windowData=Float32Array.from(winBuf);
+  var ot0=performance.now();
+  function runOnnx(zpIn,surpIn){
+    return session.run({
+      window:new ort.Tensor('float32',windowData,[1,40,42]),
+      act:new ort.Tensor('float32',act,[1,12]),
+      z_persist:new ort.Tensor('float32',zpIn,[1,16]),
+      surprise:new ort.Tensor('float32',new Float32Array([Math.min(surpIn,2.0)]),[1,1])
+    });
+  }
+  /* v4 合同 §2 两遍调用，与 Python RT4 逐拍一致：
+     第一遍填上一拍 z_persist/surprise（首拍填 0），只取 z 与 pred80，
+     忽略本遍 adapter_u；更新 surprise 与 z_persist 后，第二遍填更新后的
+     值取 adapter_u。u 不滞后。 */
+  var zpPrev=zPersist?Float32Array.from(zPersist):new Float32Array(16);
+  return runOnnx(zpPrev,surprise).then(function(out){
+    var z=out.z.data, pred80=out.pred80.data;
+    /* surprise: 4 帧前（80 ms）pred80 到期时与当前 z 的 RMS 距离；无到期保持上一拍 */
+    var due=[];
+    predQueue=predQueue.filter(function(e){
+      if(e.due<=tickN){due.push(e);return false;}
+      return true;
+    });
+    due.forEach(function(e){
+      var se=0;
+      for(var k=0;k<32;k++){var d=e.pred[k]-z[k];se+=d*d;}
+      surprise=Math.sqrt(se/32);
+      surpriseValid=true;
+    });
+    predQueue.push({due:tickN+4,pred:Float32Array.from(pred80)});
+    /* Z_persist 低通 tau=1s（首拍 = z[0:16]），Z_dyn 当前帧 */
+    var alpha=1-Math.exp(-0.02/1.0);
+    if(!zPersist){
+      zPersist=Float32Array.from(z.slice(0,16));
+    }else{
+      for(var k2=0;k2<16;k2++)zPersist[k2]+=alpha*(z[k2]-zPersist[k2]);
+    }
+    zDyn=Float32Array.from(z.slice(16,32));
+    surpriseHist.push(surpriseValid?surprise:null);
+    if(surpriseHist.length>300)surpriseHist.shift();
+    var movingCmd=Math.hypot(cmd[0],cmd[1])>0.03||Math.abs(cmd[2])>0.05;
+    /* 第二遍只在 adapter_u 真被使用时跑（Full 且在走）；Shadow/Reflex/站立
+       时 gait 不读 u，省掉这一遍与 Python 行为逐位相同，不是滞后近似。 */
+    if(mode!=='full'||!movingCmd)return null;
+    return runOnnx(Float32Array.from(zPersist),surprise).then(function(out2){
+      return out2.adapter_u.data;
+    });
+  }).then(function(adapterU){
+    ortMsEma=0.85*ortMsEma+0.15*(performance.now()-ot0);
+    /* 模式与零伤害门控（含横向：站立 gait 严格默认、u_f 清零） */
+    var movingCmd=Math.hypot(cmd[0],cmd[1])>0.03||Math.abs(cmd[2])>0.05;
+    if(!movingCmd||mode==='shadow'){
+      gait=defaultGait();uF=[0,0,0,0,0,0,0,0,0];
+    }else if(mode==='reflex'){
+      var tgt=clamp(THRESH/Math.max(surprise,1e-6),0.45,1);
+      sf+=0.1*(tgt-sf);
+      gait=defaultGait();gait.speed_scale=sf;
+    }else{ /* full */
+      for(var k3=0;k3<9;k3++)uF[k3]+=0.15*(adapterU[k3]*0.7-uF[k3]); /* v4 shrink 0.7（v2 为 0.85），低通 0.15，9 维 */
+      gait=gaitFromU(uF);
+      var tgt2=clamp(THRESH/Math.max(surprise,1e-6),0.45,1);
+      sf+=0.1*(tgt2-sf);
+      gait.speed_scale=Math.min(gait.speed_scale,sf);
+    }
+    physicsSubsteps(cmd);
+  });
+}
+
+/* ---------------- Three.js 渲染 ---------------- */
+function mjPos(x,y,z){return new THREE.Vector3(-y,z,-x);}
+function groundTexture(kind){
+  var c=document.createElement('canvas');c.width=c.height=256;
+  var g=c.getContext('2d');
+  var palettes={
+    flat:['#93a9ba','#829cae','#718ca0'],
+    ice:['#c9e6f2','#b4dcee','#9fd0e8'],
+    slope:['#c2a87f','#b2986c','#a08257'],
+    bumps:['#8ba08c','#7a927c','#687f6a']
+  };
+  var p=palettes[kind]||palettes.flat;
+  g.fillStyle=p[0];g.fillRect(0,0,256,256);
+  g.fillStyle=p[1];g.fillRect(0,0,128,128);g.fillRect(128,128,128,128);
+  g.strokeStyle=p[2];g.lineWidth=3;
+  g.strokeRect(0,0,256,256);g.beginPath();
+  g.moveTo(128,0);g.lineTo(128,256);g.moveTo(0,128);g.lineTo(256,128);g.stroke();
+  if(kind==='ice'){
+    g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=2;
+    for(var i=0;i<7;i++){
+      g.beginPath();
+      var y0=20+i*34;
+      g.moveTo(10,y0);g.lineTo(90,y0+14);g.lineTo(170,y0-6);g.lineTo(246,y0+10);
+      g.stroke();
+    }
+  }
+  var tex=new THREE.CanvasTexture(c);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(60,60);
+  if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;
+  tex.anisotropy=4;
+  return tex;
+}
+function setGroundTexture(){
+  if(!groundMat)return;
+  if(!groundTextures[terrain])groundTextures[terrain]=groundTexture(terrain);
+  groundMat.map=groundTextures[terrain];
+  if('roughness' in groundMat){
+    groundMat.roughness=terrain==='ice'?0.12:0.92;
+    groundMat.metalness=terrain==='ice'?0.05:0;
+  }
+  groundMat.needsUpdate=true;
+}
+function meshGeometry(mid){
+  var va=model.mesh_vertadr[mid],vn=model.mesh_vertnum[mid];
+  var na=model.mesh_normaladr[mid];
+  var fa=model.mesh_faceadr[mid],fn=model.mesh_facenum[mid];
+  var pos=new Float32Array(vn*3),nor=new Float32Array(vn*3),i,o,no;
+  for(i=0;i<vn;i++){
+    o=(va+i)*3;no=(na+i)*3;
+    pos[i*3]=-model.mesh_vert[o+1];pos[i*3+1]=model.mesh_vert[o+2];pos[i*3+2]=-model.mesh_vert[o];
+    nor[i*3]=-model.mesh_normal[no+1];nor[i*3+1]=model.mesh_normal[no+2];nor[i*3+2]=-model.mesh_normal[no];
+  }
+  var idx=new Uint32Array(fn*3);
+  for(i=0;i<fn*3;i++)idx[i]=model.mesh_face[fa*3+i];
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  geo.setIndex(new THREE.BufferAttribute(idx,1));
+  return geo;
+}
+function initThree(){
+  var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+  try{
+    var probe=document.createElement('canvas');
+    var gl=probe.getContext('webgl2')||probe.getContext('webgl');
+    var ext=gl&&gl.getExtension('WEBGL_debug_renderer_info');
+    var rstr=ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):'';
+    softwareGL=/swiftshader|software|llvmpipe/i.test(rstr);
+  }catch(e){softwareGL=false;}
+  renderer=new THREE.WebGLRenderer({antialias:!softwareGL,powerPreference:'high-performance'});
+  renderer.setPixelRatio(softwareGL?0.4:Math.min(window.devicePixelRatio||1,1.25));
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.shadowMap.enabled=!softwareGL;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  if(THREE.SRGBColorSpace&&'outputColorSpace' in renderer)renderer.outputColorSpace=THREE.SRGBColorSpace;
+  if(!softwareGL){
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.12;
+  }
+  $('stage').appendChild(renderer.domElement);
+
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(dark?0x141c26:0xc7d8e6);
+  scene.fog=new THREE.Fog(dark?0x141c26:0xc7d8e6,8,34);
+
+  camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.02,120);
+  camera.position.copy(mjPos(1.05,-1.45,0.85));
+  controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.target.copy(mjPos(0,0,0.3));
+  controls.enableDamping=true;controls.dampingFactor=0.08;
+  controls.maxPolarAngle=Math.PI*0.56;
+  controls.minDistance=0.45;controls.maxDistance=12;
+
+  if(!softwareGL){
+    try{
+      var pmrem=new THREE.PMREMGenerator(renderer);
+      scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
+    }catch(e){}
+  }
+
+  scene.add(new THREE.HemisphereLight(0xd6e6f2,0x5a4a38,dark?0.55:0.85));
+  sunLight=new THREE.DirectionalLight(0xfff2df,dark?1.6:2.4);
+  sunLight.castShadow=true;
+  sunLight.shadow.mapSize.set(1024,1024);
+  sunLight.shadow.camera.left=-1.2;sunLight.shadow.camera.right=1.2;
+  sunLight.shadow.camera.top=1.2;sunLight.shadow.camera.bottom=-1.2;
+  sunLight.shadow.camera.near=0.5;sunLight.shadow.camera.far=14;
+  sunLight.shadow.bias=-0.0004;
+  scene.add(sunLight);scene.add(sunLight.target);
+
+  groundMat=softwareGL?new THREE.MeshLambertMaterial({}):new THREE.MeshStandardMaterial({roughness:0.92,metalness:0});
+  var groundGeo=new THREE.PlaneGeometry(60,60);
+  groundGeo.rotateX(-Math.PI/2);
+  groundMesh=new THREE.Mesh(groundGeo,groundMat);
+  groundMesh.receiveShadow=true;
+  scene.add(groundMesh);
+  setGroundTexture();
+
+  var ringGeo=new THREE.RingGeometry(0.34,0.39,56);
+  ringGeo.rotateX(-Math.PI/2);
+  ringMesh=new THREE.Mesh(ringGeo,
+    new THREE.MeshBasicMaterial({color:0xe85d1f,transparent:true,opacity:0.75,side:THREE.DoubleSide}));
+  scene.add(ringMesh);
+
+  Cmat=new THREE.Matrix4().set(0,-1,0,0, 0,0,1,0, -1,0,0,0, 0,0,0,1);
+  CmatT=Cmat.clone().transpose();
+  tmpM=new THREE.Matrix4();tmpM2=new THREE.Matrix4();
+
+  var materials=[],mi;
+  for(mi=0;mi<model.nmat;mi++){
+    var r=model.mat_rgba[mi*4],gg=model.mat_rgba[mi*4+1],b=model.mat_rgba[mi*4+2];
+    if(r<0.05&&gg<0.05&&b<0.05){r=0.11;gg=0.12;b=0.14;}
+    materials.push(softwareGL
+      ?new THREE.MeshLambertMaterial({color:new THREE.Color(r,gg,b)})
+      :new THREE.MeshStandardMaterial({color:new THREE.Color(r,gg,b),roughness:0.5,metalness:0.1}));
+  }
+  var fallback=softwareGL?new THREE.MeshLambertMaterial({color:0xd8dde2}):new THREE.MeshStandardMaterial({color:0xd8dde2,roughness:0.5,metalness:0.1});
+  var geoCache={},gi;
+  for(gi=0;gi<model.ngeom;gi++){
+    var type=model.geom_type[gi],group=model.geom_group[gi];
+    if(group!==2||type!==7){geomMeshes.push(null);continue;}
+    var mid=model.geom_dataid[gi];
+    if(!geoCache[mid])geoCache[mid]=meshGeometry(mid);
+    var mat=model.geom_matid[gi]>=0?materials[model.geom_matid[gi]]:fallback;
+    var mesh=new THREE.Mesh(geoCache[mid],mat);
+    mesh.castShadow=true;mesh.receiveShadow=true;
+    scene.add(mesh);
+    geomMeshes.push(mesh);
+  }
+  /* 颠簸盒 */
+  var bumpGeo=new THREE.BoxGeometry(1,1,1);
+  bumpGeo.applyMatrix4(Cmat);
+  var bumpMat=softwareGL?new THREE.MeshLambertMaterial({color:0x736b61}):new THREE.MeshStandardMaterial({color:0x736b61,roughness:0.95,metalness:0});
+  bumpGeoms.forEach(function(g){
+    var m=new THREE.Mesh(bumpGeo,bumpMat);
+    m.scale.set(model.geom_size[g*3+1]*2,model.geom_size[g*3+2]*2,model.geom_size[g*3]*2);
+    m.castShadow=true;m.receiveShadow=true;m.visible=(terrain==='bumps');
+    m.userData.geom=g;
+    scene.add(m);
+    bumpMeshes.push(m);
+  });
+  window.addEventListener('resize',function(){
+    camera.aspect=window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+  });
+}
+function syncOne(mesh,i){
+  var xp=data.geom_xpos,xm=data.geom_xmat,o=i*9;
+  mesh.position.set(-xp[i*3+1],xp[i*3+2],-xp[i*3]);
+  tmpM.set(xm[o],xm[o+1],xm[o+2],0, xm[o+3],xm[o+4],xm[o+5],0, xm[o+6],xm[o+7],xm[o+8],0, 0,0,0,1);
+  tmpM2.copy(Cmat).multiply(tmpM).multiply(CmatT);
+  mesh.quaternion.setFromRotationMatrix(tmpM2);
+}
+function syncMeshes(){
+  var i;
+  for(i=0;i<geomMeshes.length;i++)if(geomMeshes[i])syncOne(geomMeshes[i],i);
+  if(terrain==='bumps')bumpMeshes.forEach(function(m){syncOne(m,m.userData.geom);});
+  var rx=data.qpos[0],ry=data.qpos[1];
+  var snapX=Math.round(rx),snapY=Math.round(ry);
+  var a=SLOPE_DEG*Math.PI/180;
+  var groundZ=0;
+  groundMesh.position.copy(mjPos(snapX,snapY,groundZ));
+  groundMesh.rotation.set(0,0,0);
+  var ringZ=0;
+  ringMesh.position.copy(mjPos(0,0,ringZ+0.003));
+  ringMesh.rotation.set(0,0,0);
+  var focus=mjPos(rx,ry,Math.max(0.3,data.qpos[2]));
+  sunLight.position.set(focus.x+1.8,3.2,focus.z+1.1);
+  sunLight.target.position.copy(focus);
+  if(followCam){
+    if(prevFocus){
+      var delta=focus.clone().sub(prevFocus);
+      camera.position.add(delta);
+      controls.target.add(delta);
+    }else{
+      controls.target.copy(focus);
+    }
+  }
+  prevFocus=focus;
+}
+
+/* ---------------- 主循环 ---------------- */
+var lastReal=0,simDebt=0,stepping=false,stepMsEma=6,stepStartAt=0;
+var lastRender=0,renderMsEma=10,lastHud=0;
+function frame(){
+  if(!ready)return;
+  var now=performance.now();
+  var dtReal=Math.min(1.0,(now-lastReal)/1000||0.016);
+  lastReal=now;
+  if(stepping&&now-stepStartAt>60000)stepping=false;
+  if(!paused&&!stepping){
+    var rate=Math.min(speed,14/Math.max(stepMsEma,1));
+    simDebt=Math.min(simDebt+dtReal*rate,0.16);
+    stepping=true;
+    var burst=0;
+    (function pump(){
+      if(paused||simDebt<0.02){stepping=false;return;}
+      if(++burst>4){burst=0;setTimeout(pump,0);return;}
+      simDebt-=0.02;
+      var t0=performance.now();stepStartAt=t0;
+      var p;
+      try{p=jepaTick();}
+      catch(e){stepping=false;loadError(e);return;}
+      p.then(function(){
+        stepMsEma=0.85*stepMsEma+0.15*(performance.now()-t0);
+        pump();
+      },function(e){stepping=false;loadError(e);});
+    })();
+  }
+  var renderGap=softwareGL?clamp(renderMsEma*5,700,4000):clamp(renderMsEma*2.2,33,2000);
+  if(!document.hidden&&now-lastRender>=renderGap){
+    lastRender=now;
+    var r0=performance.now();
+    syncMeshes();
+    controls.update();
+    renderer.render(scene,camera);
+    renderMsEma=0.85*renderMsEma+0.15*(performance.now()-r0);
+  }
+  if(now-lastHud>=200){lastHud=now;updateHud();}
+}
+function drawSurprise(){
+  var cv=$('surpriseCanvas'),ctx=cv.getContext('2d');
+  var W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var maxV=0.6,i,v;
+  for(i=0;i<surpriseHist.length;i++){v=surpriseHist[i];if(v!==null&&v>maxV)maxV=v;}
+  maxV=Math.min(maxV,1.6);
+  function Y(val){return H-6-(clamp(val,0,maxV)/maxV)*(H-16);}
+  ctx.strokeStyle=dark?'rgba(255,107,94,.8)':'rgba(198,47,47,.75)';
+  ctx.setLineDash([6,5]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,Y(THRESH));ctx.lineTo(W,Y(THRESH));ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle=dark?'rgba(255,150,140,.95)':'rgba(198,47,47,.9)';
+  ctx.font='20px ui-monospace,monospace';
+  ctx.textAlign='right';
+  ctx.fillText('阈值 0.276',W-8,Y(THRESH)-6);
+  ctx.textAlign='left';
+  if(surpriseHist.length>1){
+    ctx.strokeStyle=dark?'#35b6c2':'#0b7285';ctx.lineWidth=3;
+    ctx.beginPath();
+    var started=false;
+    for(i=0;i<surpriseHist.length;i++){
+      v=surpriseHist[i];
+      if(v===null){started=false;continue;}
+      var x=i/299*W,y=Y(v);
+      if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+}
+function drawZ(){
+  var cv=$('zCanvas'),ctx=cv.getContext('2d');
+  var W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var rows=[{data:zPersist,color:dark?'#35b6c2':'#0b7285',y0:H*0.28},
+            {data:zDyn,color:dark?'#ff9a5c':'#d94f16',y0:H*0.78}];
+  ctx.strokeStyle=dark?'rgba(232,239,245,.25)':'rgba(21,34,45,.22)';
+  ctx.lineWidth=1;
+  rows.forEach(function(row){
+    ctx.beginPath();ctx.moveTo(0,row.y0);ctx.lineTo(W,row.y0);ctx.stroke();
+    if(!row.data)return;
+    ctx.fillStyle=row.color;
+    var bw=W/16;
+    for(var i=0;i<16;i++){
+      var v=clamp(row.data[i],-1.6,1.6)/1.6*(H*0.22);
+      if(v>=0)ctx.fillRect(i*bw+3,row.y0-v,bw-6,Math.max(v,2));
+      else ctx.fillRect(i*bw+3,row.y0,bw-6,Math.max(-v,2));
+    }
+  });
+}
+function fmtSignedCm(v){return (v>=0?'+':'')+(v*100).toFixed(1)+' cm';}
+function updateHud(){
+  $('tTime').innerHTML=simTime.toFixed(1)+'<small> s</small>';
+  $('tVx').innerHTML=vxSmooth.toFixed(2)+'<small> m/s</small>';
+  $('tTilt').innerHTML=tiltDeg.toFixed(1)+'<small>°</small>';
+  $('tDist').innerHTML=distDisp.toFixed(2)+'<small> m</small>';
+  var cmd=currentCmd();
+  $('tCmd').textContent=cmd[0].toFixed(2)+' / '+cmd[2].toFixed(2);
+  $('tFalls').textContent=falls;
+  $('tSurprise').textContent=(mode==='off')?'JEPA 关':(surpriseValid?surprise.toFixed(3):'预热中');
+  $('tMode').textContent={shadow:'Shadow',reflex:'Reflex',full:'Full',off:'JEPA 关'}[mode];
+  $('gStride').textContent=gait.stride_scale.toFixed(2);
+  $('gStep').textContent=fmtSignedCm(gait.step_h_add);
+  $('gBody').textContent=fmtSignedCm(gait.body_h_add);
+  $('gKp').textContent=gait.kp_scale.toFixed(2);
+  $('gStance').textContent=fmtSignedCm(gait.stance_w_add);
+  $('gSpeed').textContent=gait.speed_scale.toFixed(2);
+  $('gSf').textContent=sf.toFixed(2);
+  function fmtU(v){return (v>=0?'+':'')+v.toFixed(2);}
+  $('gLat').textContent=fmtSignedCm(gait.lat_offset)+'（u6 '+fmtU(uF[6])+'）';
+  $('gRoll').textContent=fmtSignedCm(gait.roll_z_add)+'（u7 '+fmtU(uF[7])+'）';
+  $('gVy').textContent=fmtU(gait.vy_corr)+' m/s（u8 '+fmtU(uF[8])+'）';
+  drawSurprise();drawZ();
+  var dot=$('stateDot'),txt=$('stateText');
+  var terrainName={flat:'平地',ice:'冰面 μ=0.12',slope:'斜坡 8°',bumps:'颠簸'}[terrain];
+  var modeName={shadow:'Shadow',reflex:'Reflex',full:'Full',off:'JEPA 关'}[mode];
+  if(fallAt>=0){dot.className='warn';txt.textContent='摔倒！自动重置中…';}
+  else if(paused){dot.className='warn';txt.textContent='已暂停 · '+terrainName+' · '+modeName;}
+  else{
+    dot.className='';
+    var rate=Math.min(speed,14/Math.max(stepMsEma,1));
+    var moving=Math.hypot(cmd[0],cmd[1])>0.03||Math.abs(cmd[2])>0.05;
+    txt.textContent=(moving?'行走中':'站立')+' · '+terrainName+' · '+modeName+
+      (speed!==1?' · '+speed+'×':'')+
+      (rate<speed*0.95?' · 设备较慢，仿真自动降速':'')+
+      ' · z '+(data?data.qpos[2].toFixed(2):'—')+' m · 步进 '+Math.round(stepMsEma)+' ms/20ms（物理 '+Math.round(physMsEma)+' / 推理 '+Math.round(ortMsEma)+'）';
+  }
+}
+
+/* ---------------- UI ---------------- */
+function syncSpeedBtns(){
+  $('speedBtns').querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on',Math.abs(parseFloat(b.dataset.vx)-cmdVx)<0.005&&Math.abs(cmdVy)<0.005&&Math.abs(cmdWz)<0.005);
+  });
+}
+function setVx(v){
+  cmdVx=clamp(v,-0.3,1);
+  $('vxSlider').value=cmdVx;
+  $('vxOut').textContent=cmdVx.toFixed(2)+' m/s';
+  syncSpeedBtns();
+}
+function setVy(v){
+  cmdVy=clamp(v,-0.4,0.4);
+  $('vySlider').value=cmdVy;
+  $('vyOut').textContent=cmdVy.toFixed(2)+' m/s';
+  syncSpeedBtns();
+}
+function setWz(v){
+  cmdWz=clamp(v,-1,1);
+  $('wzSlider').value=cmdWz;
+  $('wzOut').textContent=cmdWz.toFixed(2)+' rad/s';
+  syncSpeedBtns();
+}
+function setMode(m){
+  mode=m;
+  $('modeBtns').querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on',b.dataset.mode===m);
+  });
+}
+function setPaused(p){
+  paused=p;
+  $('pauseBtn').textContent=paused?'继续':'暂停';
+  $('pauseBtn').classList.toggle('on',paused);
+}
+function wireUi(){
+  $('speedBtns').addEventListener('click',function(e){
+    if(e.target.dataset&&e.target.dataset.vx!==undefined){
+      setVy(0);setWz(0);setVx(parseFloat(e.target.dataset.vx));
+    }
+  });
+  $('vxSlider').addEventListener('input',function(e){setVx(parseFloat(e.target.value));});
+  $('vySlider').addEventListener('input',function(e){setVy(parseFloat(e.target.value));});
+  $('wzSlider').addEventListener('input',function(e){setWz(parseFloat(e.target.value));});
+  $('terrainBtns').addEventListener('click',function(e){
+    if(e.target.dataset&&e.target.dataset.terrain)setTerrain(e.target.dataset.terrain);
+  });
+  $('modeBtns').addEventListener('click',function(e){
+    if(e.target.dataset&&e.target.dataset.mode)setMode(e.target.dataset.mode);
+  });
+  $('pauseBtn').addEventListener('click',function(){setPaused(!paused);});
+  $('resetBtn').addEventListener('click',function(){if(ready)resetSim();});
+  $('clearFalls').addEventListener('click',function(){falls=0;});
+  var speeds=[1,0.5,0.25],si=0;
+  $('slowBtn').addEventListener('click',function(){
+    si=(si+1)%speeds.length;speed=speeds[si];
+    $('slowBtn').textContent='慢动作 ×'+speed;
+    $('slowBtn').classList.toggle('on',speed!==1);
+  });
+  $('camBtn').addEventListener('click',function(){
+    followCam=!followCam;prevFocus=null;
+    $('camBtn').textContent='相机：'+(followCam?'跟随':'自由');
+    $('camBtn').classList.toggle('on',!followCam);
+  });
+  $('collapseBtn').addEventListener('click',function(){
+    var p=$('panel');p.classList.toggle('closed');
+    $('collapseBtn').textContent=p.classList.contains('closed')?'▴':'▾';
+  });
+  if(window.innerWidth<=760){
+    $('panel').classList.add('closed');
+    $('collapseBtn').textContent='▴';
+  }
+  var keys={};
+  function applyKeys(){
+    var vx=(keys.w||keys.arrowup)?0.6:(keys.s||keys.arrowdown)?-0.3:null;
+    var wz=(keys.a||keys.arrowleft)?0.6:(keys.d||keys.arrowright)?-0.6:null;
+    var vy=keys.q?0.3:keys.e?-0.3:null;
+    keyCmd=(vx===null&&wz===null&&vy===null)?null:[vx||0,vy||0,wz||0];
+  }
+  window.addEventListener('keydown',function(e){
+    var k=e.key.toLowerCase();
+    if(k===' '){e.preventDefault();setPaused(!paused);return;}
+    if(k==='r'){if(ready)resetSim();return;}
+    if(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].indexOf(k)>=0){
+      e.preventDefault();keys[k]=true;applyKeys();
+    }
+  });
+  window.addEventListener('keyup',function(e){
+    var k=e.key.toLowerCase();
+    if(keys[k]){keys[k]=false;applyKeys();}
+  });
+}
+
+/* 调试/验证钩子（不影响正常使用） */
+window.__sim={
+  get ready(){return ready;},
+  state:function(){return{
+    simTime:simTime,distance:distDisp,falls:falls,tiltDeg:tiltDeg,
+    vx:vxSmooth,vxRaw:vxRaw,
+    x:data?data.qpos[0]:0,y:data?data.qpos[1]:0,z:data?data.qpos[2]:0,
+    cmd:currentCmd(),terrain:terrain,mode:mode,paused:paused,speed:speed,
+    fallAt:fallAt,stepMs:stepMsEma,physMs:physMsEma,ortMs:ortMsEma,renderMs:renderMsEma,surprise:surprise,surpriseValid:surpriseValid,
+    sf:sf,gait:Object.assign({},gait),u:uF.slice(),
+    zPersistNorm:zPersist?Math.hypot.apply(null,Array.from(zPersist)):null,
+    zDynNorm:Math.hypot.apply(null,Array.from(zDyn))
+  };},
+  setVx:setVx,setVy:setVy,setWz:setWz,setTerrain:setTerrain,setMode:setMode,
+  setPaused:setPaused,
+  reset:function(){if(ready)resetSim();},
+  setSpeed:function(s){speed=s;}
+};
+
+wireUi();
+setVx(0);setVy(0);setWz(0);
+loadAll().then(function(){
+  initThree();
+  resetSim();
+  ready=true;
+  $('loader').style.display='none';
+  lastReal=performance.now();
+  setInterval(frame,16);
+  updateHud();
+}).catch(loadError);
+
+</script>
+</body>
+</html>
