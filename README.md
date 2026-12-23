@@ -1,4 +1,8 @@
-# Go2 JEPA 本体感觉仿真 v4 — 文件夹版（不内嵌）
+# Go2-JEPA-Sim
+
+**Go2 JEPA 本体感觉仿真 v4 — 文件夹版（不内嵌）**
+
+GitHub: <https://github.com/xiongy26/Go2-JEPA-Sim>
 
 打开方式：Windows 双击 `start.bat`；macOS/Linux 运行 `./start.sh`；或 `python3 start.py`。
 不要直接双击 `index.html`——浏览器会拦截 file:// 下的本地文件加载，页面会停在加载界面（不是包坏了）。
